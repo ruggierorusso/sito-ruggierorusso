@@ -289,3 +289,5 @@ h1,h2{font-weight:400;margin:0;text-transform:uppercase}
 .cform.done fieldset,.cform.done .row,.cform.done .f,.cform.done .pc,.cform.done button,.cform.done .or{display:none}
 .cform.done .fmsg{font-family:var(--display);font-size:22px;letter-spacing:.02em;color:var(--fg)}
 @media (max-width:640px){.cform .row{grid-template-columns:1fr}}
+/* testo descrittivo del progetto (SEO) */
+.phead .pdesc{margin:28px 0 0;max-width:62ch;font-family:var(--text);font-size:16px;line-height:1.6;color:var(--mute)}

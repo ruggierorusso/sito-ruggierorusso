@@ -71,16 +71,57 @@ T = {
    index='Indice lavori', all='Tutti', back='Indice lavori', prev='Progetto precedente', next='Progetto successivo',
    similar='Un progetto simile?', write='Scrivimi', photos='foto', studio_t='Lo studio di Barletta, rinnovato di recente, dove nascono campagne, editoriali e still-life. Set luce professionali e postazione di post-produzione.',
    about_t="Fotografo professionista da oltre vent'anni. Lavoro per brand, agenzie e magazine nella moda, nello still-life e nella pubblicità, in studio e in location, integrando gli strumenti di intelligenza artificiale nel mio flusso di lavoro.",
-   clients='Hanno scelto il mio lavoro', project='Hai un progetto?', meta='Ruggiero Russo, fotografo fashion, still-life e advertising a Barletta. Portfolio e ERRE studio.',
+   clients='Hanno scelto il mio lavoro', project='Hai un progetto?', meta='Ruggiero Russo, fotografo fashion, still life e advertising a Barletta (Puglia): campagne, editoriali e foto prodotto per brand e agenzie.',
    notfound='Pagina non trovata', diary='Diario', diary_all='Tutto il diario', diary_p='diario.html', diary_t='Il diario di lavoro: tutti i post pubblicati su Instagram, aggiornati in automatico.', follow='Segui su Instagram', home='Torna alla home', close='Chiudi', dir='lavori', open_photo='Apri la foto'),
  'en': dict(lang='en', works='Works', studio='ERRE studio', about='About', contact='Contact', other='IT',
    tag='Photographer · Fashion · Still-life · Advertising', avail='Available for new projects',
    index='Index of works', all='All', back='Index of works', prev='Previous project', next='Next project',
    similar='A similar project?', write='Get in touch', photos='photos', studio_t='My recently renovated studio in Barletta, Italy, where campaigns, editorials and still-life are made. Professional lighting sets and a post-production suite.',
    about_t='Professional photographer for over twenty years. I work for brands, agencies and magazines in fashion, still-life and advertising, in the studio and on location, with AI tools built into my workflow.',
-   clients='Clients', project='Have a project?', meta='Ruggiero Russo, fashion, still-life and advertising photographer based in Barletta, Italy. Portfolio and ERRE studio.',
+   clients='Clients', project='Have a project?', meta='Ruggiero Russo, fashion, still life and advertising photographer based in Barletta, Italy: campaigns, editorials and product photography for brands.',
    notfound='Page not found', diary='Diary', diary_all='Full diary', diary_p='diary.html', diary_t='A working diary: every post published on Instagram, updated automatically.', follow='Follow on Instagram', home='Back to home', close='Close', dir='works', open_photo='Open photo'),
 }
+# ---- Testi SEO per i progetti ----
+CATW = {'it': {'FASHION': 'fotografia fashion', 'STILL-LIFE': 'fotografia still life', 'ADVERTISING': 'fotografia pubblicitaria'},
+        'en': {'FASHION': 'fashion photography', 'STILL-LIFE': 'still life photography', 'ADVERTISING': 'advertising photography'}}
+CATS_T = {'it': {'FASHION': 'Fashion', 'STILL-LIFE': 'Still life', 'ADVERTISING': 'Advertising'},
+          'en': {'FASHION': 'Fashion', 'STILL-LIFE': 'Still life', 'ADVERTISING': 'Advertising'}}
+def crv(x, *keys):
+    for k, v in x['cr']:
+        if k.upper().strip() in keys: return v
+    return None
+def seo_project(lg, x):
+    it = lg == 'it'
+    brand = crv(x, 'BRAND'); agency = crv(x, 'AGENCY'); loc = crv(x, 'LOCATION'); model = crv(x, 'MODEL')
+    b = brand.split(' for ')[0].strip() if brand else None
+    cw = CATW[lg][x['cat']]; ct = CATS_T[lg][x['cat']]
+    same = b and b.lower().replace(' ', '') in x['t'].lower().replace(' ', '')
+    per = (f' per {b}' if it else f' for {b}') if b and not same else ''
+    title = f"{x['t']} · {ct}{per} | {'Fotografo ' if it else ''}Ruggiero Russo"
+    if len(title) > 65: title = f"{x['t']} · {ct}{per} | Ruggiero Russo"
+    if len(title) > 65: title = f"{x['t']} · {ct} | Ruggiero Russo"
+    if it:
+        frase = f"{x['t']}: progetto di {cw}" + (f" per {brand}" if brand else '') + (f", con l'agenzia {agency}" if agency else '')
+        if loc: frase += ', realizzato in studio a Barletta (ERRE studio)' if 'ERRE' in loc else f', realizzato a {loc}'
+        if model and x['cat'] == 'FASHION' and not brand: frase += f' con {model}'
+        frase += '.'
+        desc = (frase.replace(f" per {brand}", f" per {b}") if brand else frase) + ' Foto di Ruggiero Russo, Barletta.'
+    else:
+        frase = f"{x['t']}: {cw} project" + (f" for {brand}" if brand else '') + (f", with the agency {agency}" if agency else '')
+        if loc: frase += ', shot in the studio in Barletta, Italy (ERRE studio)' if 'ERRE' in loc else f', shot at {loc}'
+        if model and x['cat'] == 'FASHION' and not brand: frase += f' with {model}'
+        frase += '.'
+        desc = (frase.replace(f" for {brand}", f" for {b}") if brand else frase) + ' By Ruggiero Russo, Italy.'
+    import html as _h
+    if len(_h.unescape(desc)) > 160:
+        short = re.sub(r", (con l'agenzia|with the agency) [^,.]+", '', desc)
+        desc = short if len(short) <= 160 else (short[:157].rsplit(' ', 1)[0] + '…')
+    extra = (' Fotografia fashion, still life e advertising in studio e in location.' if it
+             else ' Fashion, still life and advertising photography in the studio and on location.')
+    if len(desc) < 90 and len(_h.unescape(desc + extra)) <= 160: desc += extra
+    alt_base = f"{x['t']} – {cw} {'di' if it else 'by'} Ruggiero Russo" + ((f' per {b}' if it else f' for {b}') if b and not same else '')
+    return title, desc, frase, alt_base
+
 STUDIO_URL = 'https://errestudiobarletta.it/'
 MAP_Q = 'ERRE+studio,+Via+Patalini+11,+76121+Barletta+BT'
 # Foto a rotazione (non più usate in home: ora c'è la mappa)
@@ -117,11 +158,18 @@ def page(lg, depth, title, desc, body, alt_href, og_img, canon):
 <title>{E(title)}</title>
 <meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{DOMAIN}/{canon}">
-<link rel="alternate" hreflang="{'en' if lg == 'it' else 'it'}" href="{DOMAIN}/{alt_href[1]}">
+<link rel="alternate" hreflang="it" href="{DOMAIN}/{canon if lg == 'it' else alt_href[1]}">
+<link rel="alternate" hreflang="en" href="{DOMAIN}/{alt_href[1] if lg == 'it' else canon}">
+<link rel="alternate" hreflang="x-default" href="{DOMAIN}/{canon if lg == 'it' else alt_href[1]}">
+<meta property="og:site_name" content="Ruggiero Russo">
+<meta property="og:locale" content="{'it_IT' if lg == 'it' else 'en_US'}">
+<meta property="og:locale:alternate" content="{'en_US' if lg == 'it' else 'it_IT'}">
+<meta property="og:url" content="{DOMAIN}/{canon}">
 <meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:image" content="{DOMAIN}/img/{og_img}">
 <meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{up}assets/favicon.png">
 <link rel="preload" href="{up}assets/rrstencil.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="{up}assets/style.css">
@@ -186,7 +234,7 @@ def home(lg):
     hero = []
     for s in ('dalila', 'marzia-editorial-02', 'dimensione-danza'):
         x = next(p for p in P if p['s'] == s)
-        hero.append(f'<a href="{d}/{s}.html"><span class="ph"><img src="{up}img/{x["cover"]}" alt="{E(x["t"])}" width="800" height="1200"></span><span class="cap">{E(x["t"])} · {CATS[x["cat"]][0 if lg == "it" else 1]}</span></a>')
+        hero.append(f'<a href="{d}/{s}.html"><span class="ph"><img src="{up}img/{x["cover"]}" alt="{E(x["t"])} – {CATW[lg][x["cat"]]} {"di" if lg == "it" else "by"} Ruggiero Russo" width="800" height="1200"></span><span class="cap">{E(x["t"])} · {CATS[x["cat"]][0 if lg == "it" else 1]}</span></a>')
     # Lavori che ruotano nei tre riquadri (solo copertine verticali)
     pool = []
     for x in P:
@@ -245,19 +293,21 @@ def home(lg):
 </section>'''
     alt = ('en/index.html', 'en/') if lg == 'it' else ('../index.html', '')
     canon = '' if lg == 'it' else 'en/'
-    return page(lg, 0 if lg == 'it' else 1, 'Ruggiero Russo · Photography', t['meta'], body, alt, first['cover'], canon).replace('</head>', SEO.home(DOMAIN, lg, first['cover']) + '\n</head>', 1)
+    return page(lg, 0 if lg == 'it' else 1, 'Ruggiero Russo · Fotografo fashion e still life · Barletta' if lg == 'it' else 'Ruggiero Russo · Fashion & still life photographer, Italy', t['meta'], body, alt, first['cover'], canon).replace('</head>', SEO.home(DOMAIN, lg, first['cover']) + '\n</head>', 1)
 
 def project(lg, i):
     t = T[lg]; x = P[i]; d = t['dir']; depth = 1 if lg == 'it' else 2; up = '../' * depth
+    s_title, s_desc, s_frase, s_alt = seo_project(lg, x); nfoto = len(x['files'])
     prv, nxt = P[i - 1], P[(i + 1) % len(P)]
     cr = ''.join(f'<div><dt>{E(k) if k else "&nbsp;"}</dt><dd>{SL(E(v))}</dd></div>' for k, v in x['cr'])
-    gal = ''.join(f'<div class="gi"><a href="{up}img/{f}" data-i="{k}"><img src="{up}img/{f}" alt="{E(x["t"])} – {k + 1}" width="{w}" height="{h}" loading="{"eager" if k < 2 else "lazy"}"></a>'
+    gal = ''.join(f'<div class="gi"><a href="{up}img/{f}" data-i="{k}"><img src="{up}img/{f}" alt="{E(s_alt)} ({k + 1}/{nfoto})" width="{w}" height="{h}" loading="{"eager" if k < 2 else "lazy"}"></a>'
                   f'<button type="button" class="fav" data-src="img/{f}" data-p="{d}/{x["s"]}.html" data-t="{E(x["t"])}" aria-pressed="false" aria-label="{XP.TX[lg]["save"]}" title="{XP.TX[lg]["save"]}">♡</button></div>'
                   for k, (f, (w, h)) in enumerate(x['files']))
     body = f'''<section class="phead">
   <a class="back" href="../{'' if lg == 'it' else ''}index.html#lavori">← {t['back']}</a>
   <div class="ptitle"><h1>{E(x['t'])}</h1><span class="red">{CATS[x['cat']][0]} · {i + 1:02d} / {len(P)}</span></div>
   {f'<dl class="credits">{cr}</dl>' if cr else ''}
+  <p class="pdesc">{SL(E(s_frase))}</p>
 </section>
 <section class="gallery" data-save="{XP.TX[lg]['save']}" data-saved="{XP.TX[lg]['saved']}">{gal}</section>
 <p class="note">{len(x['files'])} {t['photos']}</p>
@@ -270,11 +320,11 @@ def project(lg, i):
     alt = ((f'../en/{other}/{x["s"]}.html', f'en/{other}/{x["s"]}.html') if lg == 'it'
            else (f'../../{other}/{x["s"]}.html', f'{other}/{x["s"]}.html'))
     canon = f'{d}/{x["s"]}.html' if lg == 'it' else f'en/{d}/{x["s"]}.html'
-    desc = f'{x["t"]} – ' + ', '.join(v for k, v in x['cr'][:3]) + ' · Ruggiero Russo Photography'
+    desc = s_desc
     brand = next((v.split(' for ')[0] for k, v in x['cr'] if k.upper().strip() == 'BRAND'), None)
     ld = SEO.project(DOMAIN, lg, f'{DOMAIN}/{canon}', x['t'], desc, [f'{DOMAIN}/img/{f}' for f, _ in x['files']],
                      DOMAIN + ('/' if lg == 'it' else '/en/'), t['works'], brand)
-    return page(lg, depth, f'{x["t"]} · Ruggiero Russo', desc, body, alt, x['cover'], canon).replace('</head>', ld + '\n</head>', 1)
+    return page(lg, depth, s_title, desc, body, alt, x['cover'], canon).replace('</head>', ld + '\n</head>', 1)
 
 def diary(lg):
     t = T[lg]; up = '' if lg == 'it' else '../'
@@ -321,12 +371,34 @@ def privacy(lg):
     body = f'<section class="legal"><h1>{PT.TITLE[lg]}</h1><p class="label">{upd}</p>{secs}</section>'
     alt = ('en/privacy.html', 'en/privacy.html') if lg == 'it' else ('../privacy.html', 'privacy.html')
     canon = 'privacy.html' if lg == 'it' else 'en/privacy.html'
-    return page(lg, 0 if lg == 'it' else 1, PT.TITLE[lg] + ' · Ruggiero Russo', PT.TITLE[lg] + ' – ruggierorusso.com', body, alt, P[0]['cover'], canon)
+    return page(lg, 0 if lg == 'it' else 1, PT.TITLE[lg] + ' · Ruggiero Russo', ("Informativa privacy del sito ruggierorusso.com di Ruggiero Russo, fotografo a Barletta: quali dati trattiamo, perché e come esercitare i tuoi diritti." if lg == 'it' else "Privacy policy of ruggierorusso.com, the website of photographer Ruggiero Russo, Barletta (Italy): what data we process, why, and your rights."), body, alt, P[0]['cover'], canon)
 w('privacy.html', privacy('it')); w('en/privacy.html', privacy('en'))
 nf = XP.nf_body()
 w('404.html', page('it', 0, '404 · Ruggiero Russo', T['it']['notfound'], nf, ('en/index.html', 'en/'), P[0]['cover'], '404.html').replace('href="assets/', 'href="/assets/').replace('src="assets/', 'src="/assets/').replace('href="privacy.html"', 'href="/privacy.html"').replace('href="moodboard.html"', 'href="/moodboard.html"').replace('href="preventivo.html"', 'href="/preventivo.html"').replace('href="index.html', 'href="/index.html').replace('href="en/', 'href="/en/'))
 urls = [''] + ['en/', 'privacy.html', 'en/privacy.html', ] + ([T['it']['diary_p'], 'en/' + T['en']['diary_p']] if IG else []) + [f'lavori/{x["s"]}.html' for x in P] + [f'en/works/{x["s"]}.html' for x in P]
-w('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{DOMAIN}/{u}</loc></url>\n' for u in urls) + '</urlset>\n')
+import datetime as _dt
+_today = _dt.date.today().isoformat()
+def _pair(u):
+    if u == '': return ('', 'en/')
+    if u == 'en/': return ('', 'en/')
+    if u.startswith('lavori/'): return (u, 'en/works/' + u[7:])
+    if u.startswith('en/works/'): return ('lavori/' + u[9:], u)
+    if u.startswith('en/'): return (u[3:].replace('diary', 'diario'), u)
+    return (u, 'en/' + u.replace('diario', 'diary'))
+_imgs = {}
+for x in P:
+    for lg_, d_ in (('it', 'lavori'), ('en', 'en/works')):
+        _, _, _, a_ = seo_project(lg_, x)
+        _imgs[f'{d_}/{x["s"]}.html'] = [(f, a_) for f, _ in x['files']]
+_imgs[''] = [(x['cover'], f"{x['t']} – {CATW['it'][x['cat']]} di Ruggiero Russo") for x in P[:12]]
+def _url(u):
+    it_, en_ = _pair(u)
+    alts = (f'<xhtml:link rel="alternate" hreflang="it" href="{DOMAIN}/{it_}"/>'
+            f'<xhtml:link rel="alternate" hreflang="en" href="{DOMAIN}/{en_}"/>'
+            f'<xhtml:link rel="alternate" hreflang="x-default" href="{DOMAIN}/{it_}"/>')
+    im = ''.join(f'<image:image><image:loc>{DOMAIN}/img/{f}</image:loc><image:title>{E(a)}</image:title></image:image>' for f, a in _imgs.get(u, []))
+    return f'<url><loc>{DOMAIN}/{u}</loc><lastmod>{_today}</lastmod>{alts}{im}</url>\n'
+w('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + ''.join(_url(u) for u in urls) + '</urlset>\n')
 w('robots.txt', f'User-agent: *\nAllow: /\nSitemap: {DOMAIN}/sitemap.xml\n')
 def redirect(path, target):
     w(path, f'<!doctype html><meta charset="utf-8"><title>Ruggiero Russo</title><meta name="robots" content="noindex"><link rel="canonical" href="{target if target.startswith('http') else DOMAIN + target}"><meta http-equiv="refresh" content="0; url={target}"><script>location.replace("{target}")</script><a href="{target}">ruggierorusso.com</a>')
