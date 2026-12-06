@@ -4,6 +4,7 @@ from PIL import Image
 import forms_pages as FP
 import extras as XP
 import seo as SEO
+import servizi as SV
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(ROOT, 'site')
@@ -180,6 +181,7 @@ def page(lg, depth, title, desc, body, alt_href, og_img, canon):
   <a class="brand" href="{up}{'' if lg == 'it' else 'en/'}index.html"><img src="{up}assets/logo-r.png" alt="" width="37" height="44"><span>Ruggiero Russo</span></a>
   <nav aria-label="Menu">
     <a href="{up}{'' if lg == 'it' else 'en/'}index.html#lavori">{t['works']}</a>
+    <a href="{up}{'' if lg == 'it' else 'en/'}index.html#servizi">{'Servizi' if lg == 'it' else 'Services'}</a>
     {f'<a href="{up}{"" if lg == "it" else "en/"}{t["diary_p"]}">{t["diary"]}</a>' if IG else ''}
     <a href="{STUDIO_URL}" target="_blank" rel="noopener">{t['studio']}</a>
     <a href="{up}{'' if lg == 'it' else 'en/'}index.html#chi-sono">{t['about']}</a>
@@ -271,6 +273,11 @@ def home(lg):
   </div>
 </section>
 {diary}
+<section id="servizi" class="svc-home">
+  <div class="bar"><h2>{SV.TX[lg]['home_h']}</h2></div>
+  <p class="svc-p">{E(SV.TX[lg]['home_t'])}</p>
+  <ol class="list svc-links">{''.join(f'<li><a href="{SV.TX[lg]["dir"]}/{sv["slug"][lg]}.html"><span class="n">{k:02d}</span><span class="t">{E(sv["menu"][lg])}</span><span class="c">→</span></a></li>' for k, sv in enumerate(SV.SERVIZI, 1))}</ol>
+</section>
 <section id="studio" class="studio">
   <div class="map" data-map="https://www.google.com/maps?q={MAP_Q}&z=16&hl={lg}&output=embed">
     <span class="pin" aria-hidden="true"></span>
@@ -348,6 +355,52 @@ if IG:
     w(T['it']['diary_p'], diary('it')); w('en/' + T['en']['diary_p'], diary('en'))
 for i in range(len(P)):
     w(f'lavori/{P[i]["s"]}.html', project('it', i)); w(f'en/works/{P[i]["s"]}.html', project('en', i))
+
+def servizio(lg, i):
+    t = T[lg]; sv = SV.SERVIZI[i]; tx = SV.TX[lg]; depth = 1 if lg == 'it' else 2; up = '../' * depth
+    home_ = up + ('' if lg == 'it' else 'en/') + 'index.html'
+    punti = ''.join(f'<li>{E(x)}</li>' for x in sv['punti'][lg])
+    works = ''
+    if sv['cat']:
+        _no = ('olio-ta', 'dacabo', 'perlarouge', 'moya', 'dieci-terre', 'esmeralda', 'mejem', 'mercii')
+        sel = [x for x in P if x['cat'] == sv['cat'] and not any(n in x['s'] for n in _no)][:6]
+        cells = ''.join(f'<a href="{up}{"" if lg == "it" else "en/"}{t["dir"]}/{x["s"]}.html"><span class="ph"><img src="{up}img/{x["cover"]}" alt="{E(seo_project(lg, x)[3])}" loading="lazy" width="800" height="1000"></span><span class="cap">{E(x["t"])}</span></a>' for x in sel)
+        works = f'<section class="svc-works"><div class="bar"><h2>{tx["works"]}</h2><a class="ul" href="{home_}#lavori">{tx["all_works"]} →</a></div><div class="svc-grid">{cells}</div></section>'
+    faq = ''.join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in sv['faq'][lg])
+    altri = ''.join(f'<li><a href="{o["slug"][lg]}.html">{E(o["menu"][lg])} →</a></li>' for o in SV.SERVIZI if o is not sv)
+    body = f'''<section class="phead">
+  <a class="back" href="{home_}#servizi">← {tx['nav']}</a>
+  <div class="ptitle"><h1>{E(sv['h1'][lg])}</h1><span class="red">{tx['nav']} · {i + 1:02d} / {len(SV.SERVIZI)}</span></div>
+  <p class="pdesc svc-intro">{E(sv['intro'][lg])}</p>
+</section>
+<section class="svc">
+  <div><p class="label">{tx['include']}</p><ul class="svc-list">{punti}</ul></div>
+  <div><p class="label">{tx['studio']}</p><p class="svc-p">{SL(E(tx['studio_t']))}</p><a class="ul" href="{STUDIO_URL}" target="_blank" rel="noopener">errestudiobarletta.it →</a></div>
+</section>
+{works}
+<section class="svc-faq"><h2>{tx['faq']}</h2>{faq}</section>
+<section class="contact small-c"><p class="label">{tx['cta']}</p><a class="mail" href="mailto:info@ruggierorusso.com?subject={E(sv['menu'][lg])}">info<span class="at">@</span>ruggierorusso.com</a>
+  <p class="addr">{E(tx['cta_t'])} <a href="tel:+393898012408">+39 389 801 2408</a></p></section>
+<nav class="svc-other" aria-label="{tx['other']}"><p class="label">{tx['other']}</p><ul>{altri}</ul></nav>'''
+    other = 'en' if lg == 'it' else 'it'; od = SV.TX[other]['dir']
+    canon = f"{tx['dir']}/{sv['slug'][lg]}.html" if lg == 'it' else f"en/{tx['dir']}/{sv['slug'][lg]}.html"
+    o_path = f"en/{od}/{sv['slug'][other]}.html" if lg == 'it' else f"{od}/{sv['slug'][other]}.html"
+    alt = (f'../{o_path}', o_path) if lg == 'it' else (f'../../{o_path}', o_path)
+    sel_cover = next((x['cover'] for x in P if x['cat'] == sv['cat']), P[0]['cover'])
+    ld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "Service", "name": sv['h1'][lg], "description": sv['desc'][lg], "url": f"{DOMAIN}/{canon}",
+         "provider": {"@id": f"{DOMAIN}/#business"}, "areaServed": ["Puglia", "Basilicata", "Italia" if lg == 'it' else "Italy"],
+         "serviceType": sv['menu'][lg], "inLanguage": lg},
+        {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in sv['faq'][lg]]},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Ruggiero Russo", "item": DOMAIN + ('/' if lg == 'it' else '/en/')},
+            {"@type": "ListItem", "position": 2, "name": tx['nav'], "item": DOMAIN + ('/' if lg == 'it' else '/en/') + '#servizi'},
+            {"@type": "ListItem", "position": 3, "name": sv['h1'][lg], "item": f"{DOMAIN}/{canon}"}]}]}
+    ld_s = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False) + '</script>'
+    return page(lg, depth, sv['title'][lg], sv['desc'][lg], body, alt, sel_cover, canon).replace('</head>', ld_s + '\n</head>', 1)
+for _i in range(len(SV.SERVIZI)):
+    w(f"servizi/{SV.SERVIZI[_i]['slug']['it']}.html", servizio('it', _i))
+    w(f"en/services/{SV.SERVIZI[_i]['slug']['en']}.html", servizio('en', _i))
 import privacy_text as PT
 def extra_page(lg, key, body_fn):
     depth = 0 if lg == 'it' else 1; up = '../' * depth
@@ -375,10 +428,14 @@ def privacy(lg):
 w('privacy.html', privacy('it')); w('en/privacy.html', privacy('en'))
 nf = XP.nf_body()
 w('404.html', page('it', 0, '404 · Ruggiero Russo', T['it']['notfound'], nf, ('en/index.html', 'en/'), P[0]['cover'], '404.html').replace('href="assets/', 'href="/assets/').replace('src="assets/', 'src="/assets/').replace('href="privacy.html"', 'href="/privacy.html"').replace('href="moodboard.html"', 'href="/moodboard.html"').replace('href="preventivo.html"', 'href="/preventivo.html"').replace('href="index.html', 'href="/index.html').replace('href="en/', 'href="/en/'))
-urls = [''] + ['en/', 'privacy.html', 'en/privacy.html', ] + ([T['it']['diary_p'], 'en/' + T['en']['diary_p']] if IG else []) + [f'lavori/{x["s"]}.html' for x in P] + [f'en/works/{x["s"]}.html' for x in P]
+urls = [''] + ['en/'] + [f"servizi/{sv['slug']['it']}.html" for sv in SV.SERVIZI] + [f"en/services/{sv['slug']['en']}.html" for sv in SV.SERVIZI] + ['privacy.html', 'en/privacy.html', ] + ([T['it']['diary_p'], 'en/' + T['en']['diary_p']] if IG else []) + [f'lavori/{x["s"]}.html' for x in P] + [f'en/works/{x["s"]}.html' for x in P]
 import datetime as _dt
 _today = _dt.date.today().isoformat()
+_SVP = {}
+for sv in SV.SERVIZI:
+    _a, _b = f"servizi/{sv['slug']['it']}.html", f"en/services/{sv['slug']['en']}.html"; _SVP[_a] = _SVP[_b] = (_a, _b)
 def _pair(u):
+    if u in _SVP: return _SVP[u]
     if u == '': return ('', 'en/')
     if u == 'en/': return ('', 'en/')
     if u.startswith('lavori/'): return (u, 'en/works/' + u[7:])
