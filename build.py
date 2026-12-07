@@ -43,6 +43,33 @@ for p in cat['progetti']:
     if p.get('cv') in p['i']: cover_i = p['i'].index(p['cv'])
     P.append(dict(s=p['s'], t=TITLE_FIX.get(p['t'], p['t']), cat=p['cat'], cr=credits(p['cr']),
                   files=list(zip(files, sizes)), cover=files[min(cover_i, len(files) - 1)]))
+# ---- Versioni WebP leggere (640 e 1200 px) per telefono e computer ----
+_WCACHE = {}
+def wv(f):
+    """Ritorna [(percorso_relativo_webp, larghezza)] per img/<f>, creando i file se mancano."""
+    if f in _WCACHE: return _WCACHE[f]
+    src = os.path.join(SITE, 'img', f); out = []
+    try:
+        im = None
+        W, H = Image.open(src).size
+        for tw in (640, 1200):
+            w_ = min(tw, W); name = f"w/{os.path.splitext(f)[0]}-{tw}.webp"; dst = os.path.join(SITE, 'img', name)
+            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+                if im is None: im = Image.open(src).convert('RGB')
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                (im if w_ == W else im.resize((w_, round(H * w_ / W)), Image.LANCZOS)).save(dst, 'WEBP', quality=80, method=4)
+            if not out or out[-1][1] != w_: out.append((name, w_))
+    except Exception:
+        out = []
+    _WCACHE[f] = out
+    return out
+def wsrc(f, up, size=1200):
+    v = wv(f)
+    if not v: return f'{up}img/{f}'
+    return f'{up}img/' + (v[-1][0] if size >= 1200 else v[0][0])
+def wset(f, up):
+    v = wv(f)
+    return ', '.join(f'{up}img/{n} {w}w' for n, w in v)
 order = {s: i for i, s in enumerate(FEATURED)}
 P.sort(key=lambda x: (order.get(x['s'], 100), cat['progetti'].index(next(c for c in cat['progetti'] if c['s'] == x['s']))))
 
@@ -236,7 +263,7 @@ def home(lg):
     hero = []
     for s in ('dalila', 'marzia-editorial-02', 'dimensione-danza'):
         x = next(p for p in P if p['s'] == s)
-        hero.append(f'<a href="{d}/{s}.html"><span class="ph"><img src="{up}img/{x["cover"]}" alt="{E(x["t"])} – {CATW[lg][x["cat"]]} {"di" if lg == "it" else "by"} Ruggiero Russo" width="800" height="1200"></span><span class="cap">{E(x["t"])} · {CATS[x["cat"]][0 if lg == "it" else 1]}</span></a>')
+        hero.append(f'<a href="{d}/{s}.html"><span class="ph"><img src="{wsrc(x["cover"], up)}" alt="{E(x["t"])} – {CATW[lg][x["cat"]]} {"di" if lg == "it" else "by"} Ruggiero Russo" width="800" height="1200"></span><span class="cap">{E(x["t"])} · {CATS[x["cat"]][0 if lg == "it" else 1]}</span></a>')
     # Lavori che ruotano nei tre riquadri (solo copertine verticali)
     pool = []
     for x in P:
@@ -245,17 +272,17 @@ def home(lg):
         except Exception:
             continue
         if h_ > w_ * 1.15:
-            pool.append({'h': f'{d}/{x["s"]}.html', 'i': f'{up}img/{x["cover"]}', 't': f'{x["t"]} · {CATS[x["cat"]][0 if lg == "it" else 1]}', 'a': x['t']})
+            pool.append({'h': f'{d}/{x["s"]}.html', 'i': wsrc(x["cover"], up), 't': f'{x["t"]} · {CATS[x["cat"]][0 if lg == "it" else 1]}', 'a': x['t']})
     hero_pool = E(json.dumps(pool, ensure_ascii=False))
     rows = []
     for i, x in enumerate(P, 1):
-        rows.append(f'<li data-cat="{x["cat"]}" data-img="{up}img/{x["cover"]}"><a href="{d}/{x["s"]}.html"><span class="n">{i:02d}</span><span class="t">{E(x["t"])}</span><span class="c">{CATS[x["cat"]][0]}</span></a></li>')
+        rows.append(f'<li data-cat="{x["cat"]}" data-img="{wsrc(x["cover"], up)}"><a href="{d}/{x["s"]}.html"><span class="n">{i:02d}</span><span class="t">{E(x["t"])}</span><span class="c">{CATS[x["cat"]][0]}</span></a></li>')
     chips = ''.join(f'<button type="button" data-f="{k}" aria-pressed="{"true" if k == "ALL" else "false"}">{v}</button>' for k, v in
                     [('ALL', t['all'])] + [(k, v[0]) for k, v in CATS.items()])
     first = P[0]
     diary = ''
     if IG:
-        cells = ''.join(f'<a href="{E(x["permalink"])}" target="_blank" rel="noopener"><img src="{up}img/{x["files"][0]}" alt="{E((x.get("caption") or "Instagram").splitlines()[0][:90])}" loading="lazy" width="600" height="600"></a>' for x in IG[:12])
+        cells = ''.join(f'<a href="{E(x["permalink"])}" target="_blank" rel="noopener"><img src="{wsrc(x["files"][0], up, 640)}" alt="{E((x.get("caption") or "Instagram").splitlines()[0][:90])}" loading="lazy" width="600" height="600"></a>' for x in IG[:12])
         diary = f'<section id="diario" class="diary"><div class="bar"><h2>{t["diary"]}</h2><a class="ul" href="{t["diary_p"]}">{t["diary_all"]} ({len(IG)}) →</a></div><div class="dgrid">{cells}</div></section>'
     body = f'''<section class="intro">
   <img class="mark" src="{up}assets/logo-r.png" alt="" width="250" height="300">
@@ -269,7 +296,7 @@ def home(lg):
   <div class="bar"><h2>{t['index']} <span class="count">({len(P)})</span></h2><div class="chips" role="group">{chips}</div></div>
   <div class="split">
     <ol class="list">{''.join(rows)}</ol>
-    <figure class="preview" aria-hidden="true"><img src="{up}img/{first['cover']}" alt="" width="800" height="1200"></figure>
+    <figure class="preview" aria-hidden="true"><img src="{wsrc(first['cover'], up)}" alt="" width="800" height="1200"></figure>
   </div>
 </section>
 {diary}
@@ -307,7 +334,7 @@ def project(lg, i):
     s_title, s_desc, s_frase, s_alt = seo_project(lg, x); nfoto = len(x['files'])
     prv, nxt = P[i - 1], P[(i + 1) % len(P)]
     cr = ''.join(f'<div><dt>{E(k) if k else "&nbsp;"}</dt><dd>{SL(E(v))}</dd></div>' for k, v in x['cr'])
-    gal = ''.join(f'<div class="gi"><a href="{up}img/{f}" data-i="{k}"><img src="{up}img/{f}" alt="{E(s_alt)} ({k + 1}/{nfoto})" width="{w}" height="{h}" loading="{"eager" if k < 2 else "lazy"}"></a>'
+    gal = ''.join(f'<div class="gi"><a href="{up}img/{f}" data-i="{k}"><img src="{wsrc(f, up)}" srcset="{wset(f, up)}" sizes="(max-width: 700px) 100vw, 34vw" alt="{E(s_alt)} ({k + 1}/{nfoto})" width="{w}" height="{h}" loading="{"eager" if k < 2 else "lazy"}"></a>'
                   f'<button type="button" class="fav" data-src="img/{f}" data-p="{d}/{x["s"]}.html" data-t="{E(x["t"])}" aria-pressed="false" aria-label="{XP.TX[lg]["save"]}" title="{XP.TX[lg]["save"]}">♡</button></div>'
                   for k, (f, (w, h)) in enumerate(x['files']))
     body = f'''<section class="phead">
@@ -335,7 +362,7 @@ def project(lg, i):
 
 def diary(lg):
     t = T[lg]; up = '' if lg == 'it' else '../'
-    cells = ''.join(f'<a href="{E(x["permalink"])}" target="_blank" rel="noopener"><img src="{up}img/{x["files"][0]}" alt="{E((x.get("caption") or "Instagram").splitlines()[0][:90])}" loading="lazy" width="600" height="600"></a>' for x in IG)
+    cells = ''.join(f'<a href="{E(x["permalink"])}" target="_blank" rel="noopener"><img src="{wsrc(x["files"][0], up, 640)}" alt="{E((x.get("caption") or "Instagram").splitlines()[0][:90])}" loading="lazy" width="600" height="600"></a>' for x in IG)
     body = f'''<section class="phead">
   <a class="back" href="index.html">← {t['home']}</a>
   <div class="ptitle"><h1>{t['diary']}</h1><span class="red">{len(IG)} post · Instagram</span></div>
@@ -366,7 +393,7 @@ def servizio(lg, i):
         _cats = sv['cat'] if isinstance(sv['cat'], tuple) else (sv['cat'],)
         _pool = [[x for x in P if x['cat'] == c and not any(n in x['s'] for n in _no)] for c in _cats]
         sel = [x for grp in zip(*_pool) for x in grp][:6] if len(_pool) > 1 else _pool[0][:6]
-        cells = ''.join(f'<a href="{up}{"" if lg == "it" else "en/"}{t["dir"]}/{x["s"]}.html"><span class="ph"><img src="{up}img/{x["cover"]}" alt="{E(seo_project(lg, x)[3])}" loading="lazy" width="800" height="1000"></span><span class="cap">{E(x["t"])}</span></a>' for x in sel)
+        cells = ''.join(f'<a href="{up}{"" if lg == "it" else "en/"}{t["dir"]}/{x["s"]}.html"><span class="ph"><img src="{wsrc(x["cover"], up, 640)}" srcset="{wset(x["cover"], up)}" sizes="(max-width: 760px) 50vw, 33vw" alt="{E(seo_project(lg, x)[3])}" loading="lazy" width="800" height="1000"></span><span class="cap">{E(x["t"])}</span></a>' for x in sel)
         works = f'<section class="svc-works"><div class="bar"><h2>{tx["works"]}</h2><a class="ul" href="{home_}#lavori">{tx["all_works"]} →</a></div><div class="svc-grid">{cells}</div></section>'
     faq = ''.join(f'<details><summary>{E(q)}</summary><p>{E(a)}</p></details>' for q, a in sv['faq'][lg])
     VIS = [o for o in SV.SERVIZI if not o.get('hidden')]
